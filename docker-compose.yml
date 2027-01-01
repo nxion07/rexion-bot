@@ -1,0 +1,24 @@
+services:
+  rexion-bot:
+    build: .
+    image: rexion-bot:latest
+    container_name: rexion-bot
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      DATABASE_PATH: /data/rexion.db
+      # Only used when DISCORD_CLIENT_ID and DISCORD_CLIENT_SECRET are set in .env.
+      DASHBOARD_ADDR: 0.0.0.0:8080
+    ports:
+      - "8080:8080"
+    volumes:
+      - rexion-data:/data
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  rexion-data:
