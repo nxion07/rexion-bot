@@ -162,7 +162,7 @@ cargo run --release
 
 ## Web dashboard
 
-The bot binary embeds a small single-page dashboard (axum + vanilla HTML/CSS/JS compiled into the executable). It is disabled by default and starts only when both `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET` are set; setting just one is a startup configuration error.
+The bot binary embeds a small single-page dashboard (axum + vanilla HTML/CSS/JS compiled into the executable). The page is served at `/`, its stylesheet at `/app.css` and its script at `/app.js`; all three live under `src/dashboard/static/`. It is disabled by default and starts only when both `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET` are set; setting just one is a startup configuration error.
 
 ### Discord Developer Portal setup
 
