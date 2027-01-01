@@ -3,7 +3,7 @@
 
 use poise::serenity_prelude as serenity;
 use serenity::model::event::{InviteCreateEvent, InviteDeleteEvent};
-use serenity::{CreateMessage, GuildId, Http, Member, RichInvite, UserId};
+use serenity::{ChannelId, CreateMessage, GuildId, Http, Member, RichInvite, User, UserId};
 use sqlx::SqlitePool;
 
 use crate::core::duration::now_db;
@@ -96,10 +96,15 @@ pub fn find_used_invite<'a>(
 }
 
 /// Attributes a new member to the invite that was just used and refreshes the snapshot.
+///
+/// Every non-bot join produces one log line when an invite log channel is configured
+/// (per-guild setting first, `default_channel` from the environment second): attributed joins
+/// report the inviter and running total, everything else reports that attribution failed.
 pub async fn handle_member_join(
     http: &Http,
     pool: &SqlitePool,
     member: &Member,
+    default_channel: Option<ChannelId>,
 ) -> Result<(), BotError> {
     let guild_id = member.guild_id;
     if member.user.bot {
@@ -116,8 +121,10 @@ pub async fn handle_member_join(
     let used = find_used_invite(&previous, &current).cloned();
     store::replace_invite_snapshots(pool, guild_id, &current).await?;
 
+    let member_id = member.user.id.get().to_string();
+    let display_name = member_display_name(member);
+
     if let Some(invite) = used {
-        let member_id = member.user.id.get().to_string();
         // Vanity invites have no inviter and nobody can invite themselves.
         if !invite.inviter_id.is_empty() && invite.inviter_id != member_id {
             store::record_invite_join(
@@ -129,10 +136,42 @@ pub async fn handle_member_join(
                 &observed,
             )
             .await?;
-            announce_join(http, pool, guild_id, member.user.id, &invite.inviter_id).await?;
+            if let Some(line) =
+                join_line(pool, guild_id, member.user.id, &invite.inviter_id).await?
+            {
+                post_log(http, pool, guild_id, default_channel, line).await?;
+            }
+            return Ok(());
         }
     }
+
+    post_log(
+        http,
+        pool,
+        guild_id,
+        default_channel,
+        format_unknown_join_message(&display_name),
+    )
+    .await?;
     Ok(())
+}
+
+/// Display name used in invite log lines: server nick, then global name, then username.
+pub fn member_display_name(member: &Member) -> String {
+    member
+        .nick
+        .clone()
+        .or_else(|| member.user.global_name.clone())
+        .unwrap_or_else(|| member.user.name.clone())
+}
+
+/// Display name for a member who just left, using the cached member data when present.
+fn departed_display_name(user: &User, member: Option<&Member>) -> String {
+    member.map(member_display_name).unwrap_or_else(|| {
+        user.global_name
+            .clone()
+            .unwrap_or_else(|| user.name.clone())
+    })
 }
 
 /// Formats the public join line posted after an attributed join.
@@ -145,50 +184,88 @@ pub fn format_join_message(member_id: UserId, inviter_id: UserId, invites: i64) 
     )
 }
 
-/// Posts the join line to the guild's join log channel when one is configured.
-/// Announcement failures are logged and never undo the stored attribution.
-async fn announce_join(
-    http: &Http,
+/// Formats the public join line when no invite use could be matched to the join.
+pub fn format_unknown_join_message(display_name: &str) -> String {
+    format!("I can not figure out how {display_name} joined the server.")
+}
+
+/// Formats the public leave line, with or without a known inviter.
+pub fn format_leave_message(display_name: &str, inviter_id: Option<UserId>) -> String {
+    match inviter_id {
+        Some(inviter) => format!(
+            "{display_name} left the server, they were invited by <@{}>.",
+            inviter.get()
+        ),
+        None => format!("{display_name} left the server. I can not figure out how they joined."),
+    }
+}
+
+/// Builds the attributed join line with the inviter's current invite total.
+async fn join_line(
     pool: &SqlitePool,
     guild_id: GuildId,
     member_id: UserId,
     inviter_id: &str,
-) -> Result<(), BotError> {
-    let guild_settings = settings::get_guild_settings(pool, guild_id).await?;
-    let Some(channel_id) = guild_settings.join_log_channel else {
-        return Ok(());
-    };
+) -> Result<Option<String>, BotError> {
     let Ok(inviter) = inviter_id.parse::<u64>().map(UserId::new) else {
-        return Ok(());
+        return Ok(None);
     };
     let invites = store::get_invite_stat(pool, guild_id, inviter_id)
         .await?
         .map(|stat| stat.current())
         .unwrap_or(0);
+    Ok(Some(format_join_message(member_id, inviter, invites)))
+}
+
+/// Posts one invite log line to the configured channel (guild setting, else env default).
+/// Send failures are logged and never undo the stored attribution.
+async fn post_log(
+    http: &Http,
+    pool: &SqlitePool,
+    guild_id: GuildId,
+    default_channel: Option<ChannelId>,
+    content: String,
+) -> Result<(), BotError> {
+    let guild_settings = settings::get_guild_settings(pool, guild_id).await?;
+    let Some(channel_id) = guild_settings.join_log_channel.or(default_channel) else {
+        return Ok(());
+    };
     let message = CreateMessage::new()
-        .content(format_join_message(member_id, inviter, invites))
+        .content(content)
         .allowed_mentions(responder::no_mentions());
     if let Err(error) = channel_id.send_message(http, message).await {
         tracing::warn!(
             %error,
             guild_id = guild_id.get(),
             channel_id = channel_id.get(),
-            "invites: join announcement failed"
+            "invites: log message failed"
         );
     }
     Ok(())
 }
 
-/// Closes the member's active invited join and records the leave against the inviter.
+/// Closes the member's active invited join, records the leave against the inviter and posts
+/// one leave line (attributed or unknown) in the invite log channel.
 pub async fn handle_member_remove(
+    http: &Http,
     pool: &SqlitePool,
     guild_id: GuildId,
-    user_id: UserId,
+    user: &User,
+    member: Option<&Member>,
+    default_channel: Option<ChannelId>,
 ) -> Result<(), BotError> {
+    if user.bot {
+        return Ok(());
+    }
     if !settings::is_module_enabled(pool, guild_id, Module::Invites).await? {
         return Ok(());
     }
-    store::record_invite_leave(pool, guild_id, &user_id.get().to_string()).await?;
+    let inviter = store::record_invite_leave(pool, guild_id, &user.id.get().to_string())
+        .await?
+        .and_then(|raw| raw.parse::<u64>().ok().map(UserId::new));
+    let display_name = departed_display_name(user, member);
+    let line = format_leave_message(&display_name, inviter);
+    post_log(http, pool, guild_id, default_channel, line).await?;
     Ok(())
 }
 
@@ -330,6 +407,22 @@ mod tests {
         assert_eq!(
             format_join_message(UserId::new(100), UserId::new(200), 1),
             "<@100> has been invited by <@200> and has now 1 invite."
+        );
+    }
+
+    #[test]
+    fn unknown_join_and_leave_lines_match_expected_wording() {
+        assert_eq!(
+            format_unknown_join_message("Tamim"),
+            "I can not figure out how Tamim joined the server."
+        );
+        assert_eq!(
+            format_leave_message("Samz", Some(UserId::new(760444073588555814))),
+            "Samz left the server, they were invited by <@760444073588555814>."
+        );
+        assert_eq!(
+            format_leave_message("Dyno#3861", None),
+            "Dyno#3861 left the server. I can not figure out how they joined."
         );
     }
 }

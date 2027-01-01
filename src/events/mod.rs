@@ -136,6 +136,7 @@ pub async fn event_handler(
                 &framework.serenity_context.http,
                 &framework.user_data.pool,
                 new_member,
+                framework.user_data.config.invite_log_channel,
             )
             .await
             {
@@ -150,12 +151,15 @@ pub async fn event_handler(
         serenity::FullEvent::GuildMemberRemoval {
             guild_id,
             user,
-            member_data_if_available: _,
+            member_data_if_available,
         } => {
             if let Err(error) = invites::service::handle_member_remove(
+                &framework.serenity_context.http,
                 &framework.user_data.pool,
                 *guild_id,
-                user.id,
+                user,
+                member_data_if_available.as_ref(),
+                framework.user_data.config.invite_log_channel,
             )
             .await
             {

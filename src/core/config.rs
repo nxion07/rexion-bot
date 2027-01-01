@@ -2,7 +2,7 @@ use std::fmt;
 use std::net::SocketAddr;
 use std::path::PathBuf;
 
-use poise::serenity_prelude::GuildId;
+use poise::serenity_prelude::{ChannelId, GuildId};
 
 /// Default dashboard bind address (loopback only).
 pub const DEFAULT_DASHBOARD_ADDR: &str = "127.0.0.1:8080";
@@ -15,6 +15,8 @@ pub struct Config {
     pub discord_token: String,
     pub database_path: PathBuf,
     pub dev_guild_id: Option<GuildId>,
+    /// Fallback channel for invite join/leave announcements when a guild has not configured one.
+    pub invite_log_channel: Option<ChannelId>,
     /// Present when `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET` are configured.
     pub dashboard: Option<DashboardConfig>,
 }
@@ -57,6 +59,8 @@ pub enum ConfigError {
     MissingToken,
     #[error("DEV_GUILD_ID is not a valid guild id: {0}")]
     InvalidDevGuildId(String),
+    #[error("INVITE_LOG_CHANNEL_ID is not a valid channel id: {0}")]
+    InvalidInviteLogChannel(String),
     #[error(
         "DISCORD_CLIENT_ID and DISCORD_CLIENT_SECRET must both be set to enable the dashboard"
     )]
@@ -96,6 +100,11 @@ impl Config {
             _ => None,
         };
 
+        let invite_log_channel = parse_optional_channel(
+            std::env::var("INVITE_LOG_CHANNEL_ID").ok(),
+            ConfigError::InvalidInviteLogChannel,
+        )?;
+
         let dashboard = build_dashboard_config(
             std::env::var("DISCORD_CLIENT_ID").ok(),
             std::env::var("DISCORD_CLIENT_SECRET").ok(),
@@ -110,8 +119,26 @@ impl Config {
             discord_token,
             database_path,
             dev_guild_id,
+            invite_log_channel,
             dashboard,
         })
+    }
+}
+
+/// Parses an optional snowflake environment value; blank values are treated as unset.
+fn parse_optional_channel(
+    raw: Option<String>,
+    make_error: fn(String) -> ConfigError,
+) -> Result<Option<ChannelId>, ConfigError> {
+    match raw {
+        Some(value) if !value.trim().is_empty() => {
+            let trimmed = value.trim();
+            let id: u64 = trimmed
+                .parse()
+                .map_err(|_| make_error(trimmed.to_owned()))?;
+            Ok(Some(ChannelId::new(id)))
+        }
+        _ => Ok(None),
     }
 }
 
@@ -188,6 +215,7 @@ impl fmt::Debug for Config {
             .field("discord_token", &"<redacted>")
             .field("database_path", &self.database_path)
             .field("dev_guild_id", &self.dev_guild_id)
+            .field("invite_log_channel", &self.invite_log_channel)
             .field("dashboard", &self.dashboard)
             .finish()
     }
@@ -314,5 +342,33 @@ mod tests {
             resolve_dashboard_addr(Some("  ".to_owned()), Some(String::new())),
             None
         );
+    }
+
+    #[test]
+    fn invite_log_channel_parsing() {
+        assert_eq!(
+            parse_optional_channel(None, ConfigError::InvalidInviteLogChannel).expect("unset"),
+            None
+        );
+        assert_eq!(
+            parse_optional_channel(Some("  ".to_owned()), ConfigError::InvalidInviteLogChannel)
+                .expect("blank"),
+            None
+        );
+        assert_eq!(
+            parse_optional_channel(
+                Some(" 1392067625965850714 ".to_owned()),
+                ConfigError::InvalidInviteLogChannel
+            )
+            .expect("valid"),
+            Some(ChannelId::new(1392067625965850714))
+        );
+        assert!(matches!(
+            parse_optional_channel(
+                Some("not-a-channel".to_owned()),
+                ConfigError::InvalidInviteLogChannel
+            ),
+            Err(ConfigError::InvalidInviteLogChannel(_))
+        ));
     }
 }

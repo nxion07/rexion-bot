@@ -60,16 +60,24 @@ Giveaways, entries and winner history live in SQLite (`giveaways`, `giveaway_ent
 
 ## Invite Tracker
 
-Attributes each new member to the invite whose use count grew, keeps per-inviter totals and can announce joins in a channel.
+Attributes each new member to the invite whose use count grew, keeps per-inviter totals and announces joins and leaves in a channel.
 
 - `/invites stats [user]` — joins, leaves and current invite count for a member (defaults to you).
 - `/invites leaderboard [limit]` — top inviters (1–25, newest tie-break by fewest leaves).
 - `/invites recent [count]` — latest attributed joins (1–25).
-- `/config logs kind:join channel:#channel` — set the channel that receives join announcements (also editable from the dashboard). Omit the channel to turn announcements off.
+- `/config logs kind:join channel:#channel` — set the channel that receives invite announcements (also editable from the dashboard). Omit the channel to turn announcements off.
+- `INVITE_LOG_CHANNEL_ID=<channel id>` — optional environment fallback used when a guild has no join log channel configured.
 
-When a join is attributed, the bot posts one plain line in the join log channel: `<@member> has been invited by <@inviter> and has now N invites.` where `N` is the inviter's current total (joins minus leaves). Mentions render but never ping. If the channel is unset or the bot cannot post there, the attribution is still stored and the send failure is logged.
+Every non-bot join and leave posts one plain line in the invite log channel (per-guild `/config` channel wins, then `INVITE_LOG_CHANNEL_ID`):
 
-The bot needs **Manage Server** to list guild invites, the **Server Members** intent for join/leave events, and **Send Messages** in the join log channel. Invite snapshots, attributed joins and totals live in SQLite (`invite_snapshots`, `invite_joins`, `invite_stats`). Vanity URL joins, bots, self-invites and joins with no matching invite growth are ignored; joins that happen while the bot is offline cannot be attributed.
+- Attributed join: `<@member> has been invited by <@inviter> and has now N invites.` where `N` is the inviter's current total (joins minus leaves).
+- Unattributed join: `I can not figure out how <name> joined the server.`
+- Attributed leave: `<name> left the server, they were invited by <@inviter>.`
+- Unattributed leave: `<name> left the server. I can not figure out how they joined.`
+
+Mentions render but never ping. If no channel is configured or the bot cannot post there, attribution is still stored and the send failure is logged.
+
+The bot needs **Manage Server** to list guild invites, the **Server Members** intent for join/leave events, and **Send Messages** in the invite log channel. Invite snapshots, attributed joins and totals live in SQLite (`invite_snapshots`, `invite_joins`, `invite_stats`). Bots, self-invites and vanity URL joins are not attributed; joins that happen while the bot is offline cannot be attributed, so they are logged as unknown.
 
 ## Security & Backups
 
