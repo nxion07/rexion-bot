@@ -1,4 +1,6 @@
 //! Frontend assets for the web dashboard, compiled into the binary.
+//!
+//! `index.html` is served at `/`, `app.css` at `/app.css` and `app.js` at `/app.js`.
 
 use axum::http::header;
 use axum::response::IntoResponse;
