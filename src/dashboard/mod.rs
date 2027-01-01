@@ -2,6 +2,7 @@
 //! single-page frontend. The listener only starts when OAuth credentials are configured.
 
 pub mod api;
+mod assets;
 pub mod auth;
 
 use std::sync::Arc;
@@ -10,7 +11,7 @@ use std::time::Duration;
 use axum::extract::Request;
 use axum::http::{header, HeaderValue};
 use axum::middleware::{self, Next};
-use axum::response::{IntoResponse, Response};
+use axum::response::Response;
 use axum::routing::{get, patch, post};
 use axum::{Json, Router};
 use poise::serenity_prelude as serenity;
@@ -20,14 +21,6 @@ use tokio::task::JoinHandle;
 
 use crate::core::config::DashboardConfig;
 use crate::core::error::BotError;
-
-const INDEX_HTML: &str = include_str!("static/index.html");
-const APP_CSS: &str = include_str!("static/app.css");
-const APP_JS: &str = include_str!("static/app.js");
-
-const HTML_CSP: &str = "default-src 'self'; img-src 'self' https://cdn.discordapp.com data:; \
-     style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; \
-     frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
 
 /// Shared state for every dashboard handler.
 #[derive(Clone)]
@@ -68,9 +61,9 @@ impl DashboardState {
 /// Builds the complete dashboard router (pages, auth routes and JSON API).
 pub fn router(state: DashboardState) -> Router {
     let pages: Router<DashboardState> = Router::new()
-        .route("/", get(index_html))
-        .route("/app.css", get(app_css))
-        .route("/app.js", get(app_js))
+        .route("/", get(assets::index_page))
+        .route("/app.css", get(assets::stylesheet))
+        .route("/app.js", get(assets::frontend_script))
         .route("/healthz", get(healthz));
 
     let auth_routes: Router<DashboardState> = Router::new()
@@ -205,38 +198,6 @@ async fn no_store(request: Request, next: Next) -> Response {
         .headers_mut()
         .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
     response
-}
-
-async fn index_html() -> impl IntoResponse {
-    (
-        [
-            (header::CONTENT_TYPE, "text/html; charset=utf-8"),
-            (header::CACHE_CONTROL, "no-cache"),
-            (header::X_FRAME_OPTIONS, "DENY"),
-            (header::CONTENT_SECURITY_POLICY, HTML_CSP),
-        ],
-        INDEX_HTML,
-    )
-}
-
-async fn app_css() -> impl IntoResponse {
-    (
-        [
-            (header::CONTENT_TYPE, "text/css; charset=utf-8"),
-            (header::CACHE_CONTROL, "no-cache"),
-        ],
-        APP_CSS,
-    )
-}
-
-async fn app_js() -> impl IntoResponse {
-    (
-        [
-            (header::CONTENT_TYPE, "text/javascript; charset=utf-8"),
-            (header::CACHE_CONTROL, "no-cache"),
-        ],
-        APP_JS,
-    )
 }
 
 async fn healthz() -> Json<serde_json::Value> {

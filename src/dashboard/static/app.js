@@ -271,7 +271,7 @@
     state.tab = 'overview';
     state.data = null;
     try {
-      history.replaceState(null, '', '#g=' + encodeURIComponent(id));
+      history.replaceState(null, '', '#g=' + id);
     } catch (err) {
       /* hash updates are optional */
     }
@@ -884,7 +884,8 @@
       renderContent();
       return;
     }
-    var fromHash = window.location.hash.indexOf('#g=') === 0 ? decodeURIComponent(window.location.hash.slice(3)) : '';
+    var hash = window.location.hash;
+    var fromHash = hash.indexOf('#g=') === 0 ? hash.slice(3) : '';
     var match = me.guilds.some(function (g) { return g.id === fromHash; });
     state.guildId = match ? fromHash : me.guilds[0].id;
     try {
