@@ -143,6 +143,47 @@ impl MessageSettings {
 }
 
 #[derive(Debug, Clone, FromRow)]
+pub struct GreetingSettings {
+    pub guild_id: String,
+    pub kind: String,
+    pub channel_id: Option<String>,
+    pub message: String,
+    pub color: i64,
+    pub enabled: i64,
+    pub has_gif: i64,
+    pub updated_at: String,
+}
+
+impl GreetingSettings {
+    pub fn is_enabled(&self) -> bool {
+        self.enabled != 0
+    }
+
+    pub fn has_gif(&self) -> bool {
+        self.has_gif != 0
+    }
+
+    pub fn color_u32(&self) -> u32 {
+        u32::try_from(self.color).unwrap_or(crate::core::responder::COLOR_BRAND)
+    }
+}
+
+#[derive(Debug, Clone, FromRow)]
+pub struct AutoroleSettings {
+    pub guild_id: String,
+    pub member_role_id: Option<String>,
+    pub bot_role_id: Option<String>,
+    pub enabled: i64,
+    pub updated_at: String,
+}
+
+impl AutoroleSettings {
+    pub fn is_enabled(&self) -> bool {
+        self.enabled != 0
+    }
+}
+
+#[derive(Debug, Clone, FromRow)]
 pub struct SavedMessage {
     pub id: i64,
     pub guild_id: String,

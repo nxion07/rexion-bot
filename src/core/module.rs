@@ -17,10 +17,14 @@ pub enum Module {
     Giveaways,
     #[name = "invites"]
     Invites,
+    #[name = "greetings"]
+    Greetings,
+    #[name = "autorole"]
+    Autorole,
 }
 
 impl Module {
-    pub const ALL: [Module; 7] = [
+    pub const ALL: [Module; 9] = [
         Module::Moderation,
         Module::AutoMod,
         Module::Messages,
@@ -28,6 +32,8 @@ impl Module {
         Module::Security,
         Module::Giveaways,
         Module::Invites,
+        Module::Greetings,
+        Module::Autorole,
     ];
 
     pub const fn as_str(self) -> &'static str {
@@ -39,6 +45,8 @@ impl Module {
             Module::Security => "security",
             Module::Giveaways => "giveaways",
             Module::Invites => "invites",
+            Module::Greetings => "greetings",
+            Module::Autorole => "autorole",
         }
     }
 
@@ -58,6 +66,8 @@ impl Module {
             Module::Security => "Security & Backups",
             Module::Giveaways => "Giveaways",
             Module::Invites => "Invite Tracker",
+            Module::Greetings => "Welcome & Goodbye",
+            Module::Autorole => "Auto Role",
         }
     }
 
@@ -70,6 +80,8 @@ impl Module {
             Module::Security => "Anti-nuke protection, lockdown and server backups",
             Module::Giveaways => "Giveaways with entry requirements and rerolls",
             Module::Invites => "Invite tracking, leaderboards and reward roles",
+            Module::Greetings => "Welcome and goodbye messages with custom GIFs",
+            Module::Autorole => "Automatic roles for new members and new bots",
         }
     }
 
@@ -87,6 +99,8 @@ impl Module {
             "security" | "backup" => Some(Module::Security),
             "giveaway" => Some(Module::Giveaways),
             "invites" => Some(Module::Invites),
+            "welcome" | "goodbye" => Some(Module::Greetings),
+            "autorole" => Some(Module::Autorole),
             _ => None,
         }
     }
@@ -164,6 +178,18 @@ mod tests {
             Some(Module::Giveaways)
         );
         assert_eq!(Module::for_command("invites me"), Some(Module::Invites));
+        assert_eq!(
+            Module::for_command("welcome config"),
+            Some(Module::Greetings)
+        );
+        assert_eq!(
+            Module::for_command("goodbye preview"),
+            Some(Module::Greetings)
+        );
+        assert_eq!(
+            Module::for_command("autorole config"),
+            Some(Module::Autorole)
+        );
     }
 
     #[test]

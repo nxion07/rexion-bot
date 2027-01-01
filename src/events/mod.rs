@@ -11,7 +11,8 @@ use crate::db::settings;
 use crate::modules::automod;
 use crate::Context;
 use crate::{
-    modules::giveaways, modules::invites, modules::messages, modules::security, modules::tempvoice,
+    modules::autorole, modules::giveaways, modules::greetings, modules::invites, modules::messages,
+    modules::security, modules::tempvoice,
 };
 
 /// Receives every gateway event forwarded by poise.
@@ -117,6 +118,36 @@ pub async fn event_handler(
             }
         }
         serenity::FullEvent::GuildMemberAddition { new_member } => {
+            if let Err(error) = autorole::service::handle_member_join(
+                &framework.serenity_context.http,
+                &framework.serenity_context.cache,
+                &framework.user_data.pool,
+                new_member,
+            )
+            .await
+            {
+                tracing::warn!(
+                    %error,
+                    guild_id = new_member.guild_id.get(),
+                    user_id = new_member.user.id.get(),
+                    "autorole: join handler failed"
+                );
+            }
+            if let Err(error) = greetings::service::handle_member_join(
+                &framework.serenity_context.http,
+                &framework.serenity_context.cache,
+                &framework.user_data.pool,
+                new_member,
+            )
+            .await
+            {
+                tracing::warn!(
+                    %error,
+                    guild_id = new_member.guild_id.get(),
+                    user_id = new_member.user.id.get(),
+                    "greetings: welcome message failed"
+                );
+            }
             if let Err(error) = automod::service::handle_member_join(
                 &framework.serenity_context.http,
                 &framework.user_data.pool,
@@ -168,6 +199,23 @@ pub async fn event_handler(
                     guild_id = guild_id.get(),
                     user_id = user.id.get(),
                     "invites: leave accounting failed"
+                );
+            }
+            if let Err(error) = greetings::service::handle_member_remove(
+                &framework.serenity_context.http,
+                &framework.serenity_context.cache,
+                &framework.user_data.pool,
+                *guild_id,
+                user,
+                member_data_if_available.as_ref(),
+            )
+            .await
+            {
+                tracing::warn!(
+                    %error,
+                    guild_id = guild_id.get(),
+                    user_id = user.id.get(),
+                    "greetings: goodbye message failed"
                 );
             }
             // Anti-nuke resolves kicks from the audit log in the background so the gateway loop

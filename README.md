@@ -13,6 +13,8 @@ One binary, one SQLite database, every feature configured from inside Discord wi
 | AutoMod & Anti-Spam | `/automod` | Available |
 | Custom Messages | `/messages`, `/embed`, `/autoresponse`, `/customcmd`, `/announce` | Available |
 | Invite Tracker | `/invites` | Available |
+| Welcome & Goodbye | `/welcome`, `/goodbye` | Available |
+| Auto Role | `/autorole` | Available |
 | Web Dashboard | Embedded at `/` when OAuth2 env vars are set | Optional |
 | Temp Voice | `/tempvoice`, `/voice` | Available |
 | Security & Backups | `/security`, `/backup` | Available |
@@ -78,6 +80,27 @@ Every non-bot join and leave posts one plain line in the invite log channel (per
 Mentions render but never ping. If no channel is configured or the bot cannot post there, attribution is still stored and the send failure is logged.
 
 The bot needs **Manage Server** to list guild invites, the **Server Members** intent for join/leave events, and **Send Messages** in the invite log channel. Invite snapshots, attributed joins and totals live in SQLite (`invite_snapshots`, `invite_joins`, `invite_stats`). Bots, self-invites and vanity URL joins are not attributed; joins that happen while the bot is offline cannot be attributed, so they are logged as unknown.
+
+## Welcome & Goodbye
+
+Per-server join and leave messages with an optional custom GIF.
+
+- `/welcome config [channel] [message] [gif] [color] [enabled] [remove_gif]` — configure the welcome message. `gif` uploads a custom GIF (real GIF87a/GIF89a file, max 8 MB); `color` accepts `#RRGGBB` or a palette name (`brand`, `green`, `red`, `yellow`, `blue`, `pink`); `remove_gif: true` clears the stored GIF.
+- `/welcome preview` — privately render the current welcome message, attachment included, without posting in the server.
+- `/goodbye config ...` and `/goodbye preview` — the same options for members who leave.
+- Placeholders: `{user}` mentions the member without pinging, `{name}` is the server nickname (falling back to global name then username), `{username}`, `{server}` and `{count}` (current member count).
+- Default templates: welcome `Welcome {user} to **{server}**!`, goodbye `**{name}** left the server. Goodbye!`.
+
+GIF bytes live in SQLite (`greeting_settings.gif_data`) and are uploaded as a fresh attachment on every message, so there is no expiring Discord CDN link. Templates are capped at 1,500 characters and the rendered embed description at 4,000. Bots do not trigger welcome or goodbye messages. The module needs **Manage Server** for commands and **Send Messages**, **Embed Links** and **Attach Files** in the greeting channel. Settings live in `greeting_settings`.
+
+## Auto Role
+
+Assigns a role automatically when a human member or a bot joins the server.
+
+- `/autorole config [member_role] [bot_role] [enabled] [clear_member] [clear_bot]` — set the role for new human members and/or new bots, toggle the feature, or clear either role.
+- `/autorole status` — show the configured member role, bot role and whether auto roles are on.
+
+Roles are assigned on join: `member_role` for humans and `bot_role` for bots. `@everyone` and integration-managed roles are rejected, and a role must sit strictly below the bot's highest role (the checks run when configuring and again on every join). The bot needs **Manage Roles** and its role must be above each configured auto role; failed assignments are logged and skipped. The module needs **Manage Roles** for commands, and settings live in `autorole_settings`.
 
 ## Security & Backups
 

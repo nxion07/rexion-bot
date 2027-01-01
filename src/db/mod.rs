@@ -1,9 +1,11 @@
 //! SQLite pool setup and embedded migrations.
 
 pub mod automod;
+pub mod autorole;
 pub mod cases;
 pub mod dashboard;
 pub mod giveaways;
+pub mod greetings;
 pub mod invites;
 pub mod messages;
 pub mod models;

@@ -1,9 +1,11 @@
 //! Slash-command surface and module gating.
 
 pub mod automod;
+pub mod autorole;
 pub mod config_cmd;
 pub mod general;
 pub mod giveaways;
+pub mod greetings;
 pub mod invites;
 pub mod messages;
 pub mod moderation;
@@ -26,6 +28,8 @@ pub fn commands() -> Vec<poise::Command<Data, BotError>> {
     commands.extend(tempvoice::commands());
     commands.extend(giveaways::commands());
     commands.extend(invites::commands());
+    commands.extend(greetings::commands());
+    commands.extend(autorole::commands());
     commands.extend(security::commands());
     commands
 }
