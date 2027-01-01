@@ -254,10 +254,10 @@
       renderContent();
       return;
     }
-    var overview = await api('/api/guilds/' + encodeURIComponent(state.guildId) + '/overview');
+    var overview = await api('/api/guilds/' + state.guildId + '/overview');
     var resources = null;
     try {
-      resources = await api('/api/guilds/' + encodeURIComponent(state.guildId) + '/resources');
+      resources = await api('/api/guilds/' + state.guildId + '/resources');
     } catch (err) {
       if (err.message === 'Signed out') return;
     }
@@ -642,7 +642,7 @@
   async function handleForm(form) {
     var kind = form.dataset.form;
     var v = readForm(form);
-    var base = '/api/guilds/' + encodeURIComponent(state.guildId);
+    var base = '/api/guilds/' + state.guildId;
     if (kind === 'settings') {
       await mutate(base + '/settings', 'PATCH', {
         dm_on_action: !!v.dm_on_action,
@@ -755,7 +755,7 @@
   }
 
   async function handleAction(action, btn) {
-    var base = '/api/guilds/' + encodeURIComponent(state.guildId);
+    var base = '/api/guilds/' + state.guildId;
     if (action === 'tab') {
       state.tab = btn.dataset.tab || 'overview';
       renderContent();
@@ -795,7 +795,7 @@
       fillSaved(btn.dataset.name);
     } else if (action === 'delete-saved') {
       if (window.confirm('Delete saved message "' + btn.dataset.name + '"?')) {
-        await mutate(base + '/messages/saved/' + encodeURIComponent(btn.dataset.name), 'DELETE', undefined, 'Saved message deleted.');
+        await mutate(base + '/messages/saved/' + btn.dataset.name, 'DELETE', undefined, 'Saved message deleted.');
       }
     } else if (action === 'edit-ar') {
       fillAutoResponse(btn.dataset.trigger);
@@ -807,11 +807,11 @@
       fillCustomCommand(btn.dataset.name);
     } else if (action === 'delete-cc') {
       if (window.confirm('Delete custom command "' + btn.dataset.name + '"?')) {
-        await mutate(base + '/messages/custom-commands/' + encodeURIComponent(btn.dataset.name), 'DELETE', undefined, 'Custom command deleted.');
+        await mutate(base + '/messages/custom-commands/' + btn.dataset.name, 'DELETE', undefined, 'Custom command deleted.');
       }
     } else if (action === 'cancel-announcement') {
       if (window.confirm('Cancel announcement #' + btn.dataset.id + '?')) {
-        await mutate(base + '/messages/announcements/' + encodeURIComponent(btn.dataset.id) + '/cancel', 'POST', {}, 'Announcement cancelled.');
+        await mutate(base + '/messages/announcements/' + btn.dataset.id + '/cancel', 'POST', {}, 'Announcement cancelled.');
       }
     }
   }
@@ -844,7 +844,7 @@
       var moduleId = el.dataset.module;
       el.disabled = true;
       await mutate(
-        '/api/guilds/' + encodeURIComponent(state.guildId) + '/modules/' + encodeURIComponent(moduleId),
+        '/api/guilds/' + state.guildId + '/modules/' + moduleId,
         'POST',
         { enabled: enabled },
         'Module ' + moduleId + (enabled ? ' enabled.' : ' disabled.')
