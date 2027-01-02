@@ -21,10 +21,12 @@ pub enum Module {
     Greetings,
     #[name = "autorole"]
     Autorole,
+    #[name = "music"]
+    Music,
 }
 
 impl Module {
-    pub const ALL: [Module; 9] = [
+    pub const ALL: [Module; 10] = [
         Module::Moderation,
         Module::AutoMod,
         Module::Messages,
@@ -34,6 +36,7 @@ impl Module {
         Module::Invites,
         Module::Greetings,
         Module::Autorole,
+        Module::Music,
     ];
 
     pub const fn as_str(self) -> &'static str {
@@ -47,6 +50,7 @@ impl Module {
             Module::Invites => "invites",
             Module::Greetings => "greetings",
             Module::Autorole => "autorole",
+            Module::Music => "music",
         }
     }
 
@@ -68,6 +72,7 @@ impl Module {
             Module::Invites => "Invite Tracker",
             Module::Greetings => "Welcome & Goodbye",
             Module::Autorole => "Auto Role",
+            Module::Music => "Music",
         }
     }
 
@@ -82,6 +87,7 @@ impl Module {
             Module::Invites => "Invite tracking, leaderboards and reward roles",
             Module::Greetings => "Welcome and goodbye messages with custom GIFs",
             Module::Autorole => "Automatic roles for new members and new bots",
+            Module::Music => "XION Player music playback in voice channels with queues",
         }
     }
 
@@ -101,6 +107,7 @@ impl Module {
             "invites" => Some(Module::Invites),
             "welcome" | "goodbye" => Some(Module::Greetings),
             "autorole" => Some(Module::Autorole),
+            "music" => Some(Module::Music),
             _ => None,
         }
     }
@@ -190,6 +197,8 @@ mod tests {
             Module::for_command("autorole config"),
             Some(Module::Autorole)
         );
+        assert_eq!(Module::for_command("music play"), Some(Module::Music));
+        assert_eq!(Module::for_command("music queue"), Some(Module::Music));
     }
 
     #[test]

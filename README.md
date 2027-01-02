@@ -17,6 +17,7 @@ One binary, one SQLite database, every feature configured from inside Discord wi
 | Auto Role | `/autorole` | Available |
 | Web Dashboard | Embedded at `/` when OAuth2 env vars are set | Optional |
 | Temp Voice | `/tempvoice`, `/voice` | Available |
+| Music (XION Player) | `/music` | Available |
 | Security & Backups | `/security`, `/backup` | Available |
 | Giveaways | `/giveaway` | Available |
 
@@ -102,6 +103,24 @@ Assigns a role automatically when a human member or a bot joins the server.
 
 Roles are assigned on join: `member_role` for humans and `bot_role` for bots. `@everyone` and integration-managed roles are rejected, and a role must sit strictly below the bot's highest role (the checks run when configuring and again on every join). The bot needs **Manage Roles** and its role must be above each configured auto role; failed assignments are logged and skipped. The module needs **Manage Roles** for commands, and settings live in `autorole_settings`.
 
+## Music (XION Player)
+
+Voice-channel music playback with queues, powered by Songbird and `yt-dlp`, with every reply branded **XION Player · REXION**.
+
+- `/music play <query>` — play a song name, search phrase or YouTube link, or add it to the queue.
+- `/music pause` / `/music resume` — pause or resume the current track.
+- `/music skip` — skip the current track, ignoring loop mode.
+- `/music stop` — stop playback, clear the queue, reset loop mode and leave the voice channel.
+- `/music queue` — show what is playing and the next 10 tracks.
+- `/music nowplaying` — show the current track, status, loop mode and volume.
+- `/music volume <0-200>` — set the playback volume percentage.
+- `/music loop <off|track|queue>` — repeat off, repeat the current track, or rotate finished tracks to the back of the queue.
+- `/music shuffle` — shuffle the queued tracks.
+
+`/music play` resolves the track before joining voice. The bot joins the invoker's voice channel, and stays in one channel at a time: if it is already playing in another channel, join that channel or run `/music stop`. Playback controls (`pause`, `resume`, `skip`, `stop`, `volume`, `loop`, `shuffle`) require the invoker to be in the bot's voice channel or to hold **Manage Server**. Queue length is capped at 100 tracks; loop modes never requeue a track that errored, and a finished queue disconnects the bot.
+
+The bot needs **Connect** and **Speak** in the target voice channel, plus **View Channel**. Playback requires the `yt-dlp` binary (the `yt-dlp_linux` standalone build on Linux, `yt-dlp.exe` on Windows). Resolution order: `YTDLP_PATH` env var, `data/bin/yt-dlp[.exe]`, `./data/bin/yt-dlp[.exe]`, `yt-dlp[.exe]`, `./yt-dlp[.exe]`, then `PATH`. Use `/config module music false` to disable the module per server.
+
 ## Security & Backups
 
 Anti-nuke protection, server-wide lockdown and snapshot backups for roles, channels and overwrites.
@@ -134,7 +153,7 @@ Backups and security settings live in SQLite (`server_backups`, `security_settin
 
 ## Building
 
-Requires a recent stable Rust toolchain. On Windows without Visual Studio Build Tools, the GNU toolchain works with the WinLibs GCC already on PATH:
+Requires Rust 1.83 or newer, a C compiler and CMake 3.10+ (the bundled `libopus` used for voice is built through CMake; on Linux install `cmake` and `build-essential` / `musl-tools`). On Windows without Visual Studio Build Tools, the GNU toolchain works with the WinLibs GCC already on PATH:
 
 ```sh
 rustup toolchain install stable-x86_64-pc-windows-gnu
@@ -163,10 +182,10 @@ The database schema is embedded in the binary (`sqlx::migrate!` over `migrations
 4. Invite the bot with the permissions below (no Administrator):
 
 ```text
-https://discord.com/oauth2/authorize?client_id=YOUR_APPLICATION_ID&permissions=1409571482871&integration_type=0&scope=bot+applications.commands
+https://discord.com/oauth2/authorize?client_id=YOUR_APPLICATION_ID&permissions=1409574628599&integration_type=0&scope=bot+applications.commands
 ```
 
-Required permissions (bitfield `1409571482871`): View Channels, Send Messages, Send Messages in Threads, Create Public Threads, Embed Links, Attach Files, Read Message History, Add Reactions, Manage Messages, Manage Roles, Manage Channels, Kick Members, Ban Members, Moderate Members (timeout), Manage Server, View Audit Log, Manage Webhooks, Move Members, Create Invites, Use External Emojis. Administrator is intentionally not requested.
+Required permissions (bitfield `1409574628599`): View Channels, Send Messages, Send Messages in Threads, Create Public Threads, Embed Links, Attach Files, Read Message History, Add Reactions, Manage Messages, Manage Roles, Manage Channels, Kick Members, Ban Members, Moderate Members (timeout), Manage Server, View Audit Log, Manage Webhooks, Move Members, Create Invites, Use External Emojis, Connect, Speak. Administrator is intentionally not requested.
 
 The bot's role must sit above the roles it moderates for ban/kick/timeout/role actions to work.
 
@@ -184,6 +203,7 @@ Copy `.env.example` to `.env`:
 | `DISCORD_CLIENT_SECRET` | no | Discord OAuth2 client secret. Both credentials unset keeps the dashboard off. |
 | `DASHBOARD_BASE_URL` | no | Public dashboard URL without trailing slash, default `http://127.0.0.1:8080`. Used to build the OAuth redirect URI. |
 | `DASHBOARD_ADDR` | no | Dashboard bind address, default `127.0.0.1:8080`. Use `0.0.0.0:8080` in Docker or behind a reverse proxy. |
+| `YTDLP_PATH` | no | Path or command name for the `yt-dlp` binary used by `/music`. Defaults to `data/bin/yt-dlp`, `./yt-dlp`, then `PATH`. |
 
 Local run:
 
@@ -244,6 +264,8 @@ docker compose logs -f
 
 `docker-compose.yml` builds the image, loads `.env`, mounts a named volume `rexion-data` at `/data`, sets `DATABASE_PATH=/data/rexion.db`, and publishes port `8080` for the optional dashboard (with `DASHBOARD_ADDR=0.0.0.0:8080` inside the container). The container restarts unless stopped and runs as a non-root user (uid 10001). Back up the `rexion-data` volume to keep settings, cases, giveaways and scheduled tasks.
 
+Music in Docker also needs `yt-dlp` inside the container: download the Linux standalone build, mount or copy it to `/data/bin/yt-dlp` (the default lookup path) with execute permission, or set `YTDLP_PATH` to its location. The runtime image also needs `ca-certificates` (already installed) and `ffmpeg` for non-Opus streams.
+
 ### Oracle Cloud Always Free / any Linux VM
 
 1. Provision an Ubuntu VM (Oracle Always Free ARM or x86 both work; ARM builds the image natively).
@@ -277,7 +299,8 @@ Bot Uptime's free Rust runtime runs a compiled Linux x86_64 binary and does not 
 1. Create a Rust custom bot in the Bot Uptime dashboard.
 2. Upload the static Linux binary as `bot` (the file from `cargo build --release --target x86_64-unknown-linux-musl`, or the `dist/bot` artifact produced by the `Build Linux x86_64 binary` GitHub Actions workflow).
 3. Put `DISCORD_TOKEN` (and optional dashboard variables) in the container's `.env`.
-4. Start the container. If the platform injects `SERVER_PORT` for web apps, the dashboard binds `0.0.0.0:$SERVER_PORT` automatically when `DASHBOARD_ADDR` is unset.
+4. For `/music`, upload the Linux `yt-dlp` standalone build (the `yt-dlp_linux` release asset, renamed to `yt-dlp`) to `/data/bin/yt-dlp` and mark it executable (`chmod +x`), or upload it anywhere and set `YTDLP_PATH` in `.env`. The bot logs the selected path at startup (`music: yt-dlp binary selected`). On the free Bot Uptime Rust runtime, upload `yt-dlp` into a writable directory such as `/data/bin/yt-dlp` or `/home/container/...` and set `YTDLP_PATH` if the image lacks execute permissions on uploads.
+5. Start the container. If the platform injects `SERVER_PORT` for web apps, the dashboard binds `0.0.0.0:$SERVER_PORT` automatically when `DASHBOARD_ADDR` is unset.
 
 ### Google Cloud / other VPS
 

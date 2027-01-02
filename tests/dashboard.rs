@@ -401,7 +401,7 @@ async fn overview_exposes_defaults_and_settings_update() {
     assert_eq!(body["guild"]["id"], "100");
     assert_eq!(body["guild"]["name"], "Alpha");
     assert_eq!(body["guild"]["icon"], "icon-a");
-    assert_eq!(body["modules"].as_array().expect("modules").len(), 9);
+    assert_eq!(body["modules"].as_array().expect("modules").len(), 10);
     assert_eq!(body["settings"]["dm_on_action"], true);
     assert!(body["settings"]["mod_log_channel"].is_null());
     assert_eq!(body["automod"]["settings"]["block_invites"], false);

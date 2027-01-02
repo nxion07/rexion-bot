@@ -8,6 +8,8 @@ use rexion_bot::core::config::Config;
 use rexion_bot::core::data::Data;
 use rexion_bot::core::responder;
 use rexion_bot::core::scheduler;
+use rexion_bot::modules::music::player::MusicState;
+use rexion_bot::modules::music::resolve;
 use rexion_bot::{dashboard, db, events, modules};
 
 #[tokio::main]
@@ -33,9 +35,15 @@ async fn main() -> anyhow::Result<()> {
         ..Default::default()
     };
 
+    let songbird = songbird::Songbird::serenity();
+    let ytdlp = resolve::resolve_ytdlp_path();
+    tracing::info!(ytdlp = %ytdlp, "music: yt-dlp binary selected");
+    let music = MusicState::new(songbird.clone(), reqwest::Client::new(), &ytdlp);
+
     let setup_pool = pool.clone();
     let setup_config = config.clone();
     let setup_registry = registry.clone();
+    let setup_music = music.clone();
 
     let framework = poise::Framework::builder()
         .setup(move |ctx, ready, framework| {
@@ -97,6 +105,7 @@ async fn main() -> anyhow::Result<()> {
                     tasks: setup_registry.clone(),
                     scheduler: scheduler_handle,
                     dashboard: dashboard_handle,
+                    music: setup_music.clone(),
                 })
             })
         })
@@ -112,7 +121,12 @@ async fn main() -> anyhow::Result<()> {
         | serenity::GatewayIntents::GUILD_VOICE_STATES
         | serenity::GatewayIntents::GUILD_INVITES;
 
-    let mut client = serenity::ClientBuilder::new(config.discord_token.clone(), intents)
+    // Registers Songbird as the voice gateway manager and inserts it into the client's type map.
+    let builder = songbird::register_with(
+        serenity::ClientBuilder::new(config.discord_token.clone(), intents),
+        songbird,
+    );
+    let mut client = builder
         .framework(framework)
         .await
         .context("failed to create the Discord client")?;

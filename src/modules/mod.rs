@@ -9,6 +9,7 @@ pub mod greetings;
 pub mod invites;
 pub mod messages;
 pub mod moderation;
+pub mod music;
 pub mod security;
 pub mod tempvoice;
 
@@ -26,6 +27,7 @@ pub fn commands() -> Vec<poise::Command<Data, BotError>> {
     commands.extend(automod::commands());
     commands.extend(messages::commands());
     commands.extend(tempvoice::commands());
+    commands.extend(music::commands());
     commands.extend(giveaways::commands());
     commands.extend(invites::commands());
     commands.extend(greetings::commands());
