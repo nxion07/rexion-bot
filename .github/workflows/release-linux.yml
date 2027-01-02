@@ -20,6 +20,8 @@ jobs:
       - name: Build static binary
         env:
           CC_x86_64_unknown_linux_musl: musl-gcc
+          # Static libopus asks for -lm; resolve it to musl's libm, not host glibc's.
+          RUSTFLAGS: "-L native=/usr/lib/x86_64-linux-musl"
         run: cargo build --release --locked --target x86_64-unknown-linux-musl
       - name: Stage artifact
         run: |
